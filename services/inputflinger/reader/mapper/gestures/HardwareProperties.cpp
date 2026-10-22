@@ -47,6 +47,11 @@ HardwareProperties createHardwareProperties(const InputDeviceContext& context) {
     props.bottom = absMtPositionY.maxValue;
     props.res_y = absMtPositionY.resolution;
 
+    // Some touchpads report a wrong resolution, which throws off pointer speed and gestures.
+    const PropertyMap& config = context.getConfiguration();
+    props.res_x = config.getFloat("touchpad.resolution.x").value_or(props.res_x);
+    props.res_y = config.getFloat("touchpad.resolution.y").value_or(props.res_y);
+
     if (std::optional<RawAbsoluteAxisInfo> absMtOrientation =
                 context.getAbsoluteAxisInfo(ABS_MT_ORIENTATION);
         absMtOrientation) {
