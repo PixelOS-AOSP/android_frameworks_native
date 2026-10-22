@@ -29,7 +29,9 @@
 
 namespace android {
 
+using testing::NiceMock;
 using testing::Return;
+using testing::ReturnRef;
 
 class HardwarePropertiesTest : public testing::Test {
 public:
@@ -38,8 +40,10 @@ public:
         InputDeviceIdentifier identifier;
         identifier.name = "device";
         identifier.location = "USB1";
-        mDevice = std::make_unique<InputDevice>(&mMockInputReaderContext, DEVICE_ID,
-                                                /*generation=*/2, identifier);
+        mDevice = std::make_unique<NiceMock<MockInputDevice>>(&mMockInputReaderContext, DEVICE_ID,
+                                                              /*generation=*/2, identifier,
+                                                              /*isExternal=*/false);
+        ON_CALL(*mDevice, getConfiguration).WillByDefault(ReturnRef(mPropertyMap));
         mDeviceContext = std::make_unique<InputDeviceContext>(*mDevice, EVENTHUB_ID);
     }
 
@@ -77,7 +81,8 @@ protected:
 
     MockEventHubInterface mMockEventHub;
     MockInputReaderContext mMockInputReaderContext;
-    std::unique_ptr<InputDevice> mDevice;
+    PropertyMap mPropertyMap;
+    std::unique_ptr<NiceMock<MockInputDevice>> mDevice;
     std::unique_ptr<InputDeviceContext> mDeviceContext;
 };
 
@@ -155,6 +160,17 @@ TEST_F(HardwarePropertiesTest, BasicTouchpad) {
     EXPECT_FALSE(hwprops.wheel_is_hi_res);
     EXPECT_FALSE(hwprops.is_haptic_pad);
     EXPECT_FALSE(hwprops.reports_pressure);
+}
+
+TEST_F(HardwarePropertiesTest, ResolutionFromConfiguration) {
+    setupValidAxis(ABS_MT_POSITION_X, 0, 2764, 4);
+    setupValidAxis(ABS_MT_POSITION_Y, 0, 1630, 4);
+    mPropertyMap.addProperty("touchpad.resolution.x", "23");
+    mPropertyMap.addProperty("touchpad.resolution.y", "23");
+
+    HardwareProperties hwprops = createHardwareProperties(*mDeviceContext);
+    EXPECT_NEAR(23, hwprops.res_x, EPSILON);
+    EXPECT_NEAR(23, hwprops.res_y, EPSILON);
 }
 
 } // namespace android
