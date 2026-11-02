@@ -17,6 +17,13 @@
 #ifndef ANDROID_GRAPHIC_BUFFER_H
 #define ANDROID_GRAPHIC_BUFFER_H
 
+// Prebuilt vendor blobs allocate GraphicBuffer with the size they were built against. The
+// DependencyMonitor is debug logging that only system components use, so vendor builds may drop
+// it to keep that layout.
+#if defined(LIBUI_VENDOR_LEGACY_GRAPHIC_BUFFER_LAYOUT) && defined(__ANDROID_VENDOR__)
+#define LIBUI_OMIT_DEPENDENCY_MONITOR
+#endif
+
 #include <stdint.h>
 #include <sys/types.h>
 
@@ -231,7 +238,9 @@ public:
 
     void addDeathCallback(GraphicBufferDeathCallback deathCallback, void* context);
 
+#ifndef LIBUI_OMIT_DEPENDENCY_MONITOR
     DependencyMonitor& getDependencyMonitor() { return mDependencyMonitor; }
+#endif
 
 private:
     ~GraphicBuffer();
@@ -300,7 +309,9 @@ private:
     std::vector<std::pair<GraphicBufferDeathCallback, void* /*mDeathCallbackContext*/>>
             mDeathCallbacks;
 
+#ifndef LIBUI_OMIT_DEPENDENCY_MONITOR
     DependencyMonitor mDependencyMonitor;
+#endif
 };
 
 } // namespace android
