@@ -31,6 +31,10 @@
 
 namespace android {
 
+#ifdef LIBUI_OMIT_DEPENDENCY_MONITOR
+static_assert(sizeof(GraphicBuffer) <= 0x100, "GraphicBuffer no longer fits prebuilt vendor blobs");
+#endif
+
 // ===========================================================================
 // Buffer and implementation of ANativeWindowBuffer
 // ===========================================================================
@@ -106,7 +110,9 @@ GraphicBuffer::GraphicBuffer()
     usage  = 0;
     layerCount = 0;
     handle = nullptr;
+#ifndef LIBUI_OMIT_DEPENDENCY_MONITOR
     mDependencyMonitor.setToken(std::to_string(mId));
+#endif
 }
 
 // deprecated
@@ -159,7 +165,9 @@ GraphicBuffer::GraphicBuffer(const GraphicBufferAllocator::AllocationRequest& re
         usage = request.usage;
         usage_deprecated = int(usage);
         std::string name = request.requestorName;
+#ifndef LIBUI_OMIT_DEPENDENCY_MONITOR
         mDependencyMonitor.setToken(name.append(":").append(std::to_string(mId)));
+#endif
     }
 }
 
@@ -262,7 +270,9 @@ status_t GraphicBuffer::initWithSize(uint32_t inWidth, uint32_t inHeight,
         usage = inUsage;
         usage_deprecated = int(usage);
         stride = static_cast<int>(outStride);
+#ifndef LIBUI_OMIT_DEPENDENCY_MONITOR
         mDependencyMonitor.setToken(requestorName.append(":").append(std::to_string(mId)));
+#endif
     }
     return err;
 }
@@ -626,7 +636,9 @@ status_t GraphicBuffer::unflatten(void const*& buffer, size_t& size, int const*&
         name = "<Unknown>";
     }
 
+#ifndef LIBUI_OMIT_DEPENDENCY_MONITOR
     mDependencyMonitor.setToken(name.append(":").append(std::to_string(mId)));
+#endif
 
     buffer = static_cast<void const*>(static_cast<uint8_t const*>(buffer) + sizeNeeded);
     size -= sizeNeeded;
