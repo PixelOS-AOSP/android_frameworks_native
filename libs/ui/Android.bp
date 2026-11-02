@@ -171,6 +171,10 @@ cc_library_shared {
     include_dirs: [
         "frameworks/native/include",
     ],
+    export_cflags: select(soong_config_variable("libui", "vendor_legacy_graphic_buffer_layout"), {
+        true: ["-DLIBUI_VENDOR_LEGACY_GRAPHIC_BUFFER_LAYOUT"],
+        default: [],
+    }),
     export_include_dirs: [
         "include",
         "include_private",
@@ -272,6 +276,10 @@ cc_library_shared {
 cc_library_headers {
     name: "libui_headers",
     export_include_dirs: ["include"],
+    export_cflags: select(soong_config_variable("libui", "vendor_legacy_graphic_buffer_layout"), {
+        true: ["-DLIBUI_VENDOR_LEGACY_GRAPHIC_BUFFER_LAYOUT"],
+        default: [],
+    }),
     vendor_available: true,
     target: {
         vendor: {
