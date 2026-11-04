@@ -38,6 +38,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -45,7 +46,35 @@
 #include <unistd.h>
 #include <mutex>
 
+#ifdef BINDER_OPLUS_CAMERA_VM_SIZES
+// OPlus camera: mirror the OxygenOS libbinder mapping sizes. Camera results carry large
+// vendor metadata (several hundred KB) that does not fit the 512 KB oneway budget of the
+// AOSP 1 MB mapping, and cameraserver relays the biggest payloads.
+static size_t binderVmSize() {
+    static const size_t size = [] {
+        size_t megabytes = 2;
+        char cmdline[64] = {};
+        int fd = open("/proc/self/cmdline", O_RDONLY | O_CLOEXEC);
+        if (fd >= 0) {
+            ssize_t len = read(fd, cmdline, sizeof(cmdline) - 1);
+            close(fd);
+            if (len > 0) {
+                cmdline[len] = '\0';
+                if (strstr(cmdline, "cameraserver") != nullptr) {
+                    megabytes = 4;
+                } else if (strstr(cmdline, "binderLibTest") != nullptr) {
+                    megabytes = 1;
+                }
+            }
+        }
+        return megabytes * 1024 * 1024 - sysconf(_SC_PAGE_SIZE) * 2;
+    }();
+    return size;
+}
+#define BINDER_VM_SIZE binderVmSize()
+#else
 #define BINDER_VM_SIZE ((1 * 1024 * 1024) - sysconf(_SC_PAGE_SIZE) * 2)
+#endif
 #define DEFAULT_MAX_BINDER_THREADS 15
 #define DEFAULT_ENABLE_ONEWAY_SPAM_DETECTION 1
 

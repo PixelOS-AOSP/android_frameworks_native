@@ -650,6 +650,11 @@ cc_library {
 
     version_script: "libbinder.map",
 
+    cflags: select(soong_config_variable("camera", "target_ships_oplus_cam"), {
+        any @ value: ["-DBINDER_OPLUS_CAMERA_VM_SIZES"],
+        default: [],
+    }),
+
     // for vndbinder
     vendor_available: true,
     recovery_available: true,
