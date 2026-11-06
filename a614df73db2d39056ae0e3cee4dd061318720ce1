@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "ddaf2a52_e279711b",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-11-06T05:42:21Z",
+      "side": 1,
+      "message": "needs rebase after I31f7d8bc25e82fd34e16fe74f74a621fce64f1b6",
+      "revId": "a614df73db2d39056ae0e3cee4dd061318720ce1",
+      "serverId": "58543e18-2196-4633-8043-7787712585ad"
+    }
+  ]
+}
