@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <algorithm>
 #include <array>
 #include <unordered_set>
 
@@ -307,7 +308,23 @@ void DisplayColorProfile::addColorMode(
     auto iter = hwcColorModes.find(hwcColorMode);
     const auto& hwcIntents =
             iter != hwcColorModes.end() ? iter->second : std::vector<RenderIntent>();
-    const RenderIntent hwcIntent = getHwcRenderIntent(hwcIntents, intent);
+    RenderIntent hwcIntent = getHwcRenderIntent(hwcIntents, intent);
+
+    // Some panels (e.g. OPlus) expose their calibrated vendor render intents per color mode under
+    // different ids: SRGB 301/303/307 have the DISPLAY_P3 counterparts 302/304/308. When a vendor
+    // intent is not available in this color mode, use intent + 1 if that intent exists only in this
+    // mode (not in SRGB), instead of falling back to the uncalibrated COLORIMETRIC intent.
+    if (hwcIntent != intent && static_cast<int32_t>(intent) >= 0x100) {
+        const auto counterpart = static_cast<RenderIntent>(static_cast<int32_t>(intent) + 1);
+        const auto srgbIter = hwcColorModes.find(ColorMode::SRGB);
+        const bool inSrgb = srgbIter != hwcColorModes.end() &&
+                std::find(srgbIter->second.begin(), srgbIter->second.end(), counterpart) !=
+                        srgbIter->second.end();
+        if (!inSrgb &&
+            std::find(hwcIntents.begin(), hwcIntents.end(), counterpart) != hwcIntents.end()) {
+            hwcIntent = counterpart;
+        }
+    }
 
     const Dataspace dataspace = colorModeToDataspace(mode);
     const Dataspace hwcDataspace = colorModeToDataspace(hwcColorMode);
