@@ -1824,13 +1824,16 @@ std::chrono::milliseconds RefreshRateSelector::getIdleTimerTimeout() {
 
 // TODO(b/293651105): Extract category FpsRange mapping to OEM-configurable config.
 FpsRange RefreshRateSelector::getFrameRateCategoryRange(FrameRateCategory category) {
+    // Categories only define a floor. A 120 Hz ceiling makes rates above it (e.g. 144/165 Hz)
+    // score worse than their halves, so High/Normal content gets rendered at half rate.
+    constexpr Fps kCategoryMaxFps = 1000_Hz;
     switch (category) {
         case FrameRateCategory::High:
-            return FpsRange{kFrameRateCategoryRateHigh, 120_Hz};
+            return FpsRange{kFrameRateCategoryRateHigh, kCategoryMaxFps};
         case FrameRateCategory::Normal:
-            return FpsRange{kFrameRateCategoryRateNormal, 120_Hz};
+            return FpsRange{kFrameRateCategoryRateNormal, kCategoryMaxFps};
         case FrameRateCategory::Low:
-            return FpsRange{48_Hz, 120_Hz};
+            return FpsRange{48_Hz, kCategoryMaxFps};
         case FrameRateCategory::HighHint:
         case FrameRateCategory::NoPreference:
         case FrameRateCategory::Default:
