@@ -368,7 +368,7 @@ public:
             EXCLUDES(mLock);
 
     // Gets the FpsRange that the FrameRateCategory represents.
-    static FpsRange getFrameRateCategoryRange(FrameRateCategory category);
+    static FpsRange getFrameRateCategoryRange(FrameRateCategory category, bool isVrrDisplay);
 
     std::optional<KernelIdleTimerController> kernelIdleTimerController() {
         return mConfig.kernelIdleTimerController;

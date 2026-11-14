@@ -535,11 +535,12 @@ float RefreshRateSelector::calculateLayerScoreLocked(const LayerRequirement& lay
             return 0.f;
         }
 
-        if (getFrameRateCategoryRange(layer.frameRateCategory).includes(refreshRate)) {
+        const bool isVrr = mIsVrrDisplay.load();
+        if (getFrameRateCategoryRange(layer.frameRateCategory, isVrr).includes(refreshRate)) {
             return 1.f;
         }
 
-        FpsRange categoryRange = getFrameRateCategoryRange(layer.frameRateCategory);
+        FpsRange categoryRange = getFrameRateCategoryRange(layer.frameRateCategory, isVrr);
         using fps_approx_ops::operator<;
         if (refreshRate < categoryRange.min) {
             return calculateNonExactMatchingDefaultLayerScoreLocked(refreshRate.getPeriodNsecs(),
@@ -1823,14 +1824,18 @@ std::chrono::milliseconds RefreshRateSelector::getIdleTimerTimeout() {
 }
 
 // TODO(b/293651105): Extract category FpsRange mapping to OEM-configurable config.
-FpsRange RefreshRateSelector::getFrameRateCategoryRange(FrameRateCategory category) {
+FpsRange RefreshRateSelector::getFrameRateCategoryRange(FrameRateCategory category,
+                                                        bool isVrrDisplay) {
+    // Fixed-rate panels keep the 120 Hz ceiling. On VRR displays it is lifted, since a ceiling
+    // below 144/165 Hz makes those rates score worse than their halves.
+    const Fps kCategoryMaxFps = isVrrDisplay ? 1000_Hz : 120_Hz;
     switch (category) {
         case FrameRateCategory::High:
-            return FpsRange{kFrameRateCategoryRateHigh, 120_Hz};
+            return FpsRange{kFrameRateCategoryRateHigh, kCategoryMaxFps};
         case FrameRateCategory::Normal:
-            return FpsRange{kFrameRateCategoryRateNormal, 120_Hz};
+            return FpsRange{kFrameRateCategoryRateNormal, kCategoryMaxFps};
         case FrameRateCategory::Low:
-            return FpsRange{48_Hz, 120_Hz};
+            return FpsRange{48_Hz, kCategoryMaxFps};
         case FrameRateCategory::HighHint:
         case FrameRateCategory::NoPreference:
         case FrameRateCategory::Default:
