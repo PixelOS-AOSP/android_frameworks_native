@@ -111,6 +111,9 @@ public:
 
     virtual void omitVsyncDispatching(bool) = 0;
 
+    // Re-evaluates parked VSYNC requests, see IEventThreadCallback::isVsyncParked.
+    virtual void onVsyncParkingChanged() {}
+
     virtual void onHotplugReceived(PhysicalDisplayId displayId, bool connected) = 0;
 
     virtual void onHotplugConnectionError(int32_t connectionError) = 0;
@@ -151,6 +154,10 @@ struct IEventThreadCallback {
     virtual bool throttleVsync(TimePoint, uid_t) = 0;
     virtual Period getVsyncPeriod(uid_t) = 0;
 
+    // Whether the uid's VSYNC requests are parked: kept pending but neither served nor keeping
+    // VSYNC running, until the uid is unparked.
+    virtual bool isVsyncParked(uid_t) { return false; }
+
     enum class ResyncCaller {
         RequestNextVsync,
         Transaction,
@@ -181,6 +188,8 @@ public:
     void enableSyntheticVsync(bool) override;
 
     void omitVsyncDispatching(bool) override;
+
+    void onVsyncParkingChanged() override;
 
     void onHotplugReceived(PhysicalDisplayId displayId, bool connected) override;
 
