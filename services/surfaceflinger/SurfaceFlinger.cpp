@@ -547,6 +547,7 @@ SurfaceFlinger::SurfaceFlinger(Factory& factory) : SurfaceFlinger(factory, SkipI
     mDebugFlashDelay = base::GetUintProperty("debug.sf.showupdates"s, 0u);
 
     mBackpressureGpuComposition = base::GetBoolProperty("debug.sf.enable_gl_backpressure"s, true);
+    mParkHiddenAppVsync = base::GetBoolProperty("debug.sf.park_hidden_app_vsync"s, false);
     ALOGI_IF(mBackpressureGpuComposition, "Enabling backpressure for GPU composition");
 
     property_get("ro.surface_flinger.supports_background_blur", value, "0");
@@ -3148,6 +3149,12 @@ bool SurfaceFlinger::commit(PhysicalDisplayId pacesetterId,
                 updateLayerSnapshots(vsyncId, pacesetterFrameTargetPtr->frameBeginTime().ns(),
                                      pacesetterFrameTargetPtr->expectedPresentTime().ns(),
                                      flushTransactions, transactionsAreEmpty);
+
+        // Visibility may have changed since the displays turned off (e.g. the keyguard covering
+        // the app that was in front).
+        if (mNoDisplayOn) {
+            updateVsyncParking();
+        }
 
         // A display transaction for hotplug reconnect may have just destroyed the original.
         pacesetterFrameTargetPtr = mScheduler->pacesetterFrameTarget();
@@ -6635,6 +6642,27 @@ void SurfaceFlinger::applyOptimizationPolicy(const char* whence) FTL_FAKE_GUARD(
                 });
         mScheduler->enableSyntheticVsync(!disableSyntheticVsync);
     }
+
+    mNoDisplayOn = std::none_of(mDisplays.begin(), mDisplays.end(), [](const auto& pair) {
+        return pair.second->getPowerMode() == hal::PowerMode::ON;
+    });
+    updateVsyncParking();
+}
+
+void SurfaceFlinger::updateVsyncParking() {
+    if (!mParkHiddenAppVsync || !mScheduler) {
+        return;
+    }
+    if (!mNoDisplayOn) {
+        mScheduler->setVsyncParking(false, {});
+        return;
+    }
+    std::unordered_set<uid_t> visibleUids;
+    mLayerSnapshotBuilder.forEachVisibleSnapshot(
+            [&](std::unique_ptr<frontend::LayerSnapshot>& snapshot) {
+                visibleUids.insert(snapshot->uid.val());
+            });
+    mScheduler->setVsyncParking(true, std::move(visibleUids));
 }
 
 void SurfaceFlinger::setPowerMode(const sp<IBinder>& displayToken, int mode) {

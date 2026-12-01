@@ -19,6 +19,8 @@
 #include "Scheduler.h"
 
 #include <android-base/properties.h>
+#include <cutils/multiuser.h>
+#include <private/android_filesystem_config.h>
 #include <android-base/stringprintf.h>
 #include <common/trace.h>
 #include <ftl/concat.h>
@@ -535,6 +537,28 @@ bool Scheduler::isVsyncInPhase(TimePoint expectedVsyncTime, Fps frameRate) const
 
 bool Scheduler::throttleVsync(android::TimePoint expectedPresentTime, uid_t uid) {
     return !isVsyncValid(expectedPresentTime, uid);
+}
+
+bool Scheduler::isVsyncParked(uid_t uid) {
+    std::scoped_lock lock(mVsyncParkingLock);
+    return mVsyncParkingEnabled && multiuser_get_app_id(uid) >= AID_APP_START &&
+            !mVsyncParkingVisibleUids.contains(uid);
+}
+
+void Scheduler::setVsyncParking(bool enabled, std::unordered_set<uid_t> visibleUids) {
+    if (!enabled) {
+        visibleUids.clear();
+    }
+    {
+        std::scoped_lock lock(mVsyncParkingLock);
+        if (enabled == mVsyncParkingEnabled && visibleUids == mVsyncParkingVisibleUids) {
+            return;
+        }
+        mVsyncParkingEnabled = enabled;
+        mVsyncParkingVisibleUids = std::move(visibleUids);
+    }
+    SFTRACE_INT("VsyncParking", enabled);
+    mEventThread->onVsyncParkingChanged();
 }
 
 Period Scheduler::getVsyncPeriod(uid_t uid) {

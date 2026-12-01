@@ -1689,6 +1689,12 @@ private:
     void incRefreshableDisplays() REQUIRES(kMainThreadContext);
     void decRefreshableDisplays() REQUIRES(kMainThreadContext);
 
+    // Parks the VSYNC requests of apps without visible layers while no display is on, so a
+    // hidden app's frame callbacks cannot keep the device awake (debug.sf.park_hidden_app_vsync).
+    bool mParkHiddenAppVsync = false;
+    bool mNoDisplayOn GUARDED_BY(kMainThreadContext) = false;
+    void updateVsyncParking() REQUIRES(kMainThreadContext);
+
     frontend::LayerLifecycleManager mLayerLifecycleManager GUARDED_BY(kMainThreadContext);
     frontend::LayerHierarchyBuilder mLayerHierarchyBuilder GUARDED_BY(kMainThreadContext);
     frontend::LayerSnapshotBuilder mLayerSnapshotBuilder GUARDED_BY(kMainThreadContext);

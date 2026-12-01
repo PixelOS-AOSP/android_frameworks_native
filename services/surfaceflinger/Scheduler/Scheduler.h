@@ -23,6 +23,7 @@
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 
 // TODO(b/129481165): remove the #pragma below and fix conversion issues
@@ -170,6 +171,12 @@ public:
 
     void enableSyntheticVsync(bool = true) REQUIRES(kMainThreadContext);
     void omitVsyncDispatching(bool) REQUIRES(kMainThreadContext);
+
+    // While enabled, app uids outside visibleUids get their VSYNC requests parked: kept pending
+    // without being served or keeping VSYNC running, until parking is disabled or they become
+    // visible. Meant for while no display is on, so hidden apps cannot keep the CPU awake.
+    void setVsyncParking(bool enabled, std::unordered_set<uid_t> visibleUids)
+            REQUIRES(kMainThreadContext) EXCLUDES(mVsyncParkingLock);
 
     void onHdcpLevelsChanged(PhysicalDisplayId, int32_t, int32_t);
 
@@ -495,6 +502,7 @@ private:
 
     // IEventThreadCallback overrides
     bool throttleVsync(TimePoint, uid_t) override;
+    bool isVsyncParked(uid_t) override EXCLUDES(mVsyncParkingLock);
     // Get frame interval
     Period getVsyncPeriod(uid_t) override EXCLUDES(mDisplayLock);
     void onExpectedPresentTimePosted(TimePoint expectedPresentTime) override EXCLUDES(mDisplayLock);
@@ -679,6 +687,10 @@ private:
     static constexpr std::chrono::nanoseconds MAX_VSYNC_APPLIED_TIME = 200ms;
 
     FrameRateOverrideMappings mFrameRateOverrideMappings;
+
+    mutable std::mutex mVsyncParkingLock;
+    bool mVsyncParkingEnabled GUARDED_BY(mVsyncParkingLock) = false;
+    std::unordered_set<uid_t> mVsyncParkingVisibleUids GUARDED_BY(mVsyncParkingLock);
     SmallAreaDetectionAllowMappings mSmallAreaDetectionAllowMappings;
 
     std::atomic<std::optional<TimePoint>> mDebugPresentDelay;

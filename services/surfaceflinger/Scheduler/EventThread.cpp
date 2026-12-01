@@ -469,6 +469,11 @@ void EventThread::omitVsyncDispatching(bool omitted) {
     mCondition.notify_all();
 }
 
+void EventThread::onVsyncParkingChanged() {
+    std::lock_guard<std::mutex> lock(mMutex);
+    mCondition.notify_all();
+}
+
 void EventThread::onVsync(nsecs_t vsyncTime, nsecs_t wakeupTime, nsecs_t readyTime) {
     std::lock_guard<std::mutex> lock(mMutex);
     mLastVsyncCallbackTime = TimePoint::fromNs(vsyncTime);
@@ -562,7 +567,9 @@ void EventThread::threadMain(std::unique_lock<std::mutex>& lock) {
                     consumers.push_back(connection);
                 }
 
-                vsyncRequested |= connection->vsyncRequest != VSyncRequest::None;
+                // A parked request stays pending without keeping VSYNC running.
+                vsyncRequested |= connection->vsyncRequest != VSyncRequest::None &&
+                        !mCallback.isVsyncParked(connection->mOwnerUid);
 
                 ++it;
             } else {
@@ -667,6 +674,10 @@ bool EventThread::shouldConsumeEvent(const DisplayEventReceiver::Event& event,
                     gui::ISurfaceComposer::EventRegistration::modeRejected);
 
         case DisplayEventType::DISPLAY_EVENT_VSYNC:
+            if (connection->vsyncRequest != VSyncRequest::None &&
+                mCallback.isVsyncParked(connection->mOwnerUid)) {
+                return false;
+            }
             switch (connection->vsyncRequest) {
                 case VSyncRequest::None:
                     return false;
