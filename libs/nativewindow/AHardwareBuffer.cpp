@@ -335,6 +335,14 @@ int AHardwareBuffer_lockPlanes(AHardwareBuffer* buffer, uint64_t usage,
       android_ycbcr yuvData;
       int result = gBuffer->lockAsyncYCbCr(usage, bounds, &yuvData, fence);
       if (result == 0) {
+        // The OPlus camera divides and writes through a NULL P010 CbCr pointer without checking.
+        if ((format == AHARDWAREBUFFER_FORMAT_YCbCr_P010 || format == 0x7FA30C0A) && yuvData.y &&
+            !yuvData.cb) {
+            yuvData.cb = static_cast<uint8_t*>(yuvData.y) + yuvData.ystride * gBuffer->getHeight();
+            yuvData.cr = static_cast<uint8_t*>(yuvData.cb) + 2;
+            yuvData.cstride = yuvData.ystride;
+            yuvData.chroma_step = 4;
+        }
         outPlanes->planeCount = 3;
         outPlanes->planes[0].data = yuvData.y;
         // P010 & P210 are word-aligned 10-bit semiplaner, and YCbCr_422_I is a single interleaved
