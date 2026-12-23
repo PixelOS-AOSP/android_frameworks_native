@@ -1494,6 +1494,11 @@ status_t Surface::queueBufferImpl(const sp<GraphicBuffer>& buffer, const sp<Fenc
                                                              maybeSurfaceInput->getFrameTimestamps);
 
             igbpInput.isDroppable = maybeSurfaceInput->isDroppable;
+            igbpInput.setSurfaceDamage(maybeSurfaceInput->surfaceDamage);
+            igbpInput.setHdrMetadata(maybeSurfaceInput->hdrMetadata);
+            if (maybeSurfaceInput->pictureProfileHandle) {
+                igbpInput.setPictureProfileHandle(*maybeSurfaceInput->pictureProfileHandle);
+            }
         } else {
             getQueueBufferInputLocked(buffer, fence, mTimestamp, &igbpInput);
             applyGrallocMetadataLocked(buffer, igbpInput);
